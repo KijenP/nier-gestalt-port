@@ -14271,7 +14271,20 @@ index b52bf39..2f6a006 100644
  #endif
  
  namespace rex {
-@@ -432,9 +431,25 @@ bool QueryProtect(void* base_address, size_t& length, PageAccess& access_out) {
+@@ -294,7 +293,12 @@ void* AllocFixed(void* base_address, size_t length, AllocationType allocation_ty
+   }
+ #endif
+ 
+   void* result = mmap(base_address, length, prot_initial, flags, -1, 0);
++  if (result != MAP_FAILED && base_address != nullptr && result != base_address) {
++    munmap(result, length);
++    errno = EEXIST;
++    result = MAP_FAILED;
++  }
+   if (result != MAP_FAILED) {
+     return result;
+   }
+@@ -432,9 +436,25 @@ bool QueryProtect(void* base_address, size_t& length, PageAccess& access_out) {
  FileMappingHandle CreateFileMappingHandle(const std::filesystem::path& path, size_t length,
                                            PageAccess access, bool commit) {
  #if REX_PLATFORM_ANDROID
