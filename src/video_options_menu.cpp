@@ -2104,7 +2104,7 @@ void ChoiceDialogMouse(PPCContext& ctx, uint8_t* base, uint32_t dlg, bool column
   auto& tm = nier::menu_mouse::title();
   int mx = 0, my = 0;
   const bool inside = nier::menu_mouse::MouseInGame(mx, my);
-  int hovered = -1;
+  int hovered = (count == 2 && !column) ? -2 : -1;
   if (count == 2 && !column) {
     // By the screen's halves around the two choices' middle (651), over the dialog's height band: the dialogs sit at
     // different heights (the load question is not the overwrite one's y 416; a tap on its No took Yes, 2026-11-14).
@@ -2126,7 +2126,7 @@ void ChoiceDialogMouse(PPCContext& ctx, uint8_t* base, uint32_t dlg, bool column
   tm.ms = nier::menu_mouse::NowMs();
   nier::menu_mouse::MarkOutsideMenu(2);
   tm.hovered = hovered;
-  const bool moved = woken || (inside && (mx != tm.last_x || my != tm.last_y));
+  const bool moved = woken || (inside && (mx != tm.last_x || my != tm.last_y || nier::menu_mouse::PointerDown()));
   tm.last_x = mx;
   tm.last_y = my;
   if (!moved || hovered < 0 || Be32(base + dlg + 24) == uint32_t(hovered)) return;
