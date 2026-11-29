@@ -879,7 +879,8 @@ inline void Poll(rex::input::X_INPUT_GAMEPAD& g) {
     tp.down = down;
     // A once the menu's hook moved the row under the finger (50 ms) and the row's highlight began (300 ms
     // after a move: the title menu takes no A before); a tap that lifted waits with it.
-    const bool wait = now - s.pointer_from < 50 ||
+    const uint64_t settle_ms = pointer_seen ? 130u : 50u;
+    const bool wait = now - s.pointer_from < settle_ms ||
                       nier::menu_mouse::NowMs() - nier::menu_mouse::title().moved_ms.load() < 300;
     if (down && wait && !pointer_seen) s.pointer_until = std::max(s.pointer_until, now + 90);
     if (down && !wait && !(pointer_seen && s.dragging)) {
