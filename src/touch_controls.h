@@ -538,13 +538,11 @@ inline void ReadAbilitiesLocked(State& s) {
   if (nier::menu_mouse::NowMs() - nier::menu_mouse::outside_menu().ms.load() < 1500) {
     // The title screen's lists, choice dialogs, save lists: drawn by their own objects, not a list menu.
     s.context = Context::kMenu;
-  } else if (game.BeforeTitleMenu()) {
-    s.context = Context::kStartOnly;
   } else if (game.open || game.native_page || game.ach_open ||
              (gb && *reinterpret_cast<const volatile uint8_t*>(gb + 0x82757AB1) != 0)) {
-    // A list menu (title, pause and its pages): GameInMenu's other byte toggles in some gameplay areas, and
-    // the buttons went with it.
     s.context = game.BookOpen() ? Context::kBook : Context::kMenu;
+  } else if (game.BeforeTitleMenu()) {
+    s.context = Context::kStartOnly;
   } else if (gb && *reinterpret_cast<const volatile uint8_t*>(gb + 0x827CD450) == 0) {
     // The game's own gate of Nier's controls: byte 36 of the player's input (0x827CD42C; the jump, sub_8222D908, and
     // the moves read the stick only while it is set). 0 from an interact press until the talk (a door, an item) is
@@ -881,7 +879,8 @@ inline void Poll(rex::input::X_INPUT_GAMEPAD& g) {
     tp.down = down;
     // A once the menu's hook moved the row under the finger (50 ms) and the row's highlight began (300 ms
     // after a move: the title menu takes no A before); a tap that lifted waits with it.
-    const bool wait = now - s.pointer_from < 50 ||
+    const uint64_t settle_ms = pointer_seen ? 130u : 50u;
+    const bool wait = now - s.pointer_from < settle_ms ||
                       nier::menu_mouse::NowMs() - nier::menu_mouse::title().moved_ms.load() < 300;
     if (down && wait && !pointer_seen) s.pointer_until = std::max(s.pointer_until, now + 90);
     if (down && !wait && !(pointer_seen && s.dragging)) {

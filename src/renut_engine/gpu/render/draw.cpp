@@ -5435,7 +5435,7 @@ bool DrawStateLocked(const u8 *device_state, const DrawCall &call, const ReplayC
     // The 10 s line's draw count is the uploads plus the reuses: a pushed draw counts as an upload (package 35 logged
     // about 2,800 draws where there were 250,000).
     banjo::renut_gpu::CountSharedConstants(false);
-  } else if (g_bound.shared_valid && banjo::renut_gpu::SharedDedupeOn() &&
+  } else if (g_bound.shared_valid && banjo::renut_gpu::SharedDedupeOn() && !compat::OldDriver() &&
       std::memcmp(&g_bound.shared_bytes, &sc, sizeof(sc)) == 0) {
     sc_alloc = g_bound.shared_alloc;  // banjo-nx: the same bytes are in this list's last upload
     banjo::renut_gpu::CountSharedConstants(true);

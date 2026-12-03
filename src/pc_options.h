@@ -282,6 +282,7 @@ struct PcOptionsState {
   // and loading screens. So: a list menu, or 0x827EB0D8 until gameplay has been seen since the
   // last title / loading screen (gameplay_seen, cleared by game_text_hooks.cpp's file loads).
   mutable std::atomic<bool> gameplay_seen{false};
+  mutable std::atomic<bool> past_title{false};
   bool GameInMenu() const { return MenuReason() != 0; }
   // Why the game counts as in a menu (0: gameplay): 1 a list menu (title menu, pause and its pages, the
   // book), 2..4 a menu the hooks saw that the game's marks miss (title lists, choice dialog, save list;
@@ -309,8 +310,16 @@ struct PcOptionsState {
   // early screens take only Start, the later menus would close on it. Same
   // dump diff, plus 4 dumps of the opening videos.
   bool BeforeTitleMenu() const {
+    if (past_title.load(std::memory_order_acquire)) return false;
     const uint8_t* base = guest_base.load();
-    return base && *reinterpret_cast<const volatile uint8_t*>(base + 0x826907DB) == 0;
+    if (!base) return false;
+    if (*reinterpret_cast<const volatile uint8_t*>(base + 0x826907DB) != 0 ||
+        *reinterpret_cast<const volatile uint8_t*>(base + 0x82757AB1) != 0 ||
+        gameplay_seen.load(std::memory_order_relaxed)) {
+      past_title.store(true, std::memory_order_release);
+      return false;
+    }
+    return true;
   }
 
   std::mutex mutex;
