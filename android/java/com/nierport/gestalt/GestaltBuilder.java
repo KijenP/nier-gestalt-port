@@ -287,7 +287,8 @@ final class GestaltBuilder {
                 Files.copy(in, base.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             }
             try (ZipFile game = new ZipFile(base); ZipFile app = new ZipFile(self);
-                 ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(unsigned))) {
+                 Counting count = new Counting(new FileOutputStream(unsigned));
+                 ZipOutputStream zip = new ZipOutputStream(count)) {
                 // The game's manifest and resources, the icon replaced by the disc's.
                 for (Enumeration<? extends ZipEntry> e = game.entries(); e.hasMoreElements(); ) {
                     ZipEntry entry = e.nextElement();
@@ -296,10 +297,10 @@ final class GestaltBuilder {
                     byte[] data = icon != null && name.startsWith("res/") && name.endsWith("ic_launcher.png")
                             ? icon : readEntry(game, entry);
                     // resources.arsc stays uncompressed (Android 11+ requires it; apksig aligns it).
-                    put(zip, name, data, name.equals("resources.arsc"));
+                    put(zip, count, name, data, name.equals("resources.arsc"));
                 }
                 // This app's code (the same classes run the game).
-                put(zip, "classes.dex", readEntry(app, app.getEntry("classes.dex")), false);
+                put(zip, count, "classes.dex", readEntry(app, app.getEntry("classes.dex")), false);
                 // The game's native libraries, carried here as assets (not installed for this app).
                 List<ZipEntry> libs = new ArrayList<>();
                 long total = 0;
@@ -311,12 +312,21 @@ final class GestaltBuilder {
                     }
                 }
                 if (libs.isEmpty()) throw new Failure("apk_failed", "assets/lib");
-                zip.setLevel(Deflater.BEST_SPEED);
                 long done = 0;
                 byte[] buf = new byte[1 << 16];
                 for (ZipEntry entry : libs) {
                     String leaf = entry.getName().substring("assets/lib/".length());
-                    zip.putNextEntry(new ZipEntry("lib/arm64-v8a/" + leaf));
+                    // Stored, not compressed, their data on a 16 KB boundary (2026-12-02): the game's manifest has
+                    // extractNativeLibs false, so Android maps them straight from the APK and the install has no
+                    // extraction step (it failed on a Retroid Pocket 5: "Failed to extract native libraries, res=-18").
+                    // apksig (build-tools 34) leaves aligned entries as they are but doesn't page-align them itself.
+                    ZipEntry out = new ZipEntry("lib/arm64-v8a/" + leaf);
+                    out.setMethod(ZipEntry.STORED);
+                    out.setSize(entry.getSize());
+                    out.setCompressedSize(entry.getSize());
+                    out.setCrc(entry.getCrc());
+                    out.setExtra(alignExtra(count.n, out.getName(), 16384));
+                    zip.putNextEntry(out);
                     try (InputStream in = app.getInputStream(entry)) {
                         for (int n; (n = in.read(buf)) > 0; ) {
                             zip.write(buf, 0, n);
@@ -358,7 +368,8 @@ final class GestaltBuilder {
         }
     }
 
-    private static void put(ZipOutputStream zip, String name, byte[] data, boolean stored) throws IOException {
+    private static void put(ZipOutputStream zip, Counting count, String name, byte[] data, boolean stored)
+            throws IOException {
         ZipEntry entry = new ZipEntry(name);
         if (stored) {
             CRC32 crc = new CRC32();
@@ -367,10 +378,35 @@ final class GestaltBuilder {
             entry.setSize(data.length);
             entry.setCompressedSize(data.length);
             entry.setCrc(crc.getValue());
+            entry.setExtra(alignExtra(count.n, name, 4));  // as zipalign: apksig then moves nothing
         }
         zip.putNextEntry(entry);
         zip.write(data);
         zip.closeEntry();
+    }
+
+    // The bytes written so far: where the next entry's local header starts (ZipOutputStream writes a finished entry
+    // through before the next one begins).
+    private static final class Counting extends java.io.FilterOutputStream {
+        long n;
+        Counting(java.io.OutputStream out) { super(out); }
+        @Override public void write(int b) throws IOException { out.write(b); ++n; }
+        @Override public void write(byte[] b, int off, int len) throws IOException { out.write(b, off, len); n += len; }
+    }
+
+    // A local header's extra field that puts the entry's data on an `align` boundary (zipalign's 0xD935 block:
+    // its id, size, the alignment, zeros). The header is 30 bytes and the name; no other extra is written.
+    private static byte[] alignExtra(long header, String name, int align) {
+        final long start = header + 30 + name.getBytes(java.nio.charset.StandardCharsets.UTF_8).length + 6;
+        final int size = 6 + (int) ((align - start % align) % align);
+        byte[] extra = new byte[size];
+        extra[0] = (byte) 0x35;
+        extra[1] = (byte) 0xD9;
+        extra[2] = (byte) (size - 4);
+        extra[3] = (byte) ((size - 4) >> 8);
+        extra[4] = (byte) align;
+        extra[5] = (byte) (align >> 8);
+        return extra;
     }
 
     private static byte[] readEntry(ZipFile zip, ZipEntry entry) throws IOException {

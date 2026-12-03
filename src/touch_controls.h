@@ -96,6 +96,7 @@ enum class Context : uint8_t {
   kTalk,       // a talk or an interaction runs (827CD450 == 0 alone): A and B, which move its text on
   kChoice,     // a talk's choices in a column (Jakob's...): the stick (up / down as the d-pad), A and B; no pointer
   kFishing,    // fishing (Nier's animations 272..279, _01_FISHING / FISHGET): the stick, A and B; a touch elsewhere nothing
+  kPadMenu,    // a menu the pointer can't drive (the ferry's destinations, Word Edit): the stick, A and B, as a pad
 };
 
 // The sigil of each ability (Ability enum: 0 none, 1 defend, 2 evade, 3 Dark Blast, 4 Dark Phantasm, 5 Dark Hand,
@@ -361,6 +362,7 @@ inline bool ShownLocked(const State& s, const Control& c, const char** icon) {
       return std::strcmp(c.id, "a") == 0 || std::strcmp(c.id, "b") == 0;
     case Context::kChoice:
     case Context::kFishing:
+    case Context::kPadMenu:
       return std::strcmp(c.id, "a") == 0 || std::strcmp(c.id, "b") == 0 || c.kind == Kind::kStick;
     case Context::kBook:
     case Context::kMenu:
@@ -551,6 +553,24 @@ inline void ReadAbilitiesLocked(State& s) {
     s.context = *reinterpret_cast<const volatile uint8_t*>(gb + 0x8413676C) == 0 ? Context::kCutscene : Context::kTalk;
   } else {
     s.context = Context::kGameplay;
+  }
+  // Menus the pointer can't drive (2026-12-02, players: the ferry's destinations showed no button and the game
+  // stuck; the user: Word Edit the same way): the stick, A and B. A menu is driven when it is ours, the title's
+  // lists / dialogs, an Options list or the pause's windows (menu_mouse.h); none of them for 0.5 s: a pad menu.
+  {
+    static uint64_t driven_ms = 0;
+    const uint64_t t = nier::menu_mouse::NowMs();
+    if (s.context == Context::kBook && game.book_tab.load() == 4) {
+      s.context = Context::kPadMenu;
+    } else if (s.context == Context::kMenu) {
+      const bool driven = game.open.load() || game.native_page.load() || game.ach_open.load() ||
+                          t - nier::menu_mouse::outside_menu().ms.load() < 1500 ||
+                          nier::menu_mouse::tracker().Get(false, t).kind != nier::menu_mouse::Tracker::kNone;
+      if (driven) driven_ms = t;
+      else if (t - driven_ms > 500) s.context = Context::kPadMenu;
+    } else {
+      driven_ms = t;
+    }
   }
   // A talk's column of choices taking input (video_options_menu.cpp, 2026-11-19: touching them picked at random;
   // the user's choice: the stick there instead).

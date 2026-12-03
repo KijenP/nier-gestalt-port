@@ -379,6 +379,10 @@ Em desenvolvimento. O jogo já é jogável no PC e no Android; outros problemas 
   ([issue #74](https://github.com/masterspike52/reNut/issues/74)). Obrigado!
 - Os ports **banjo-nx**, **sa2-nx** e **mgr-nx-deko**, por onde o Renut chegou até aqui junto com a integração com o
   ReXGlue.
+- **[AdnanFoisal](https://github.com/AdnanFoisal)** — o primeiro contribuidor do projeto
+  ([PR #8](https://github.com/KijenP/nier-gestalt-port/pull/8)): achou e corrigiu, testando no próprio Redmi Note 10S,
+  o travamento ao começar um jogo novo em kernels Linux antigos, a tela preta em Mali com Vulkan 1.1, os botões de
+  toque que sumiam no Prólogo e o "Sim/Não" que escolhia "Não" pelo toque. Muito obrigado!
 - **ReXGlue SDK**, a base da recompilação estática.
 - **SDL3**, **Vulkan / volk / VMA**, **Dear ImGui**, **libadrenotools** e os outros projetos listados em
   `CREDITS.md` e `THIRD_PARTY_NOTICES.md`.
@@ -669,6 +673,10 @@ Work in progress. The game is playable on PC and Android; other issues are track
   would be no native rendering, no 4K and no Android. The author allowed its use and forks
   ([issue #74](https://github.com/masterspike52/reNut/issues/74)). Thank you!
 - The **banjo-nx**, **sa2-nx** and **mgr-nx-deko** ports, through which Renut and its ReXGlue integration came here.
+- **[AdnanFoisal](https://github.com/AdnanFoisal)** — the project's first contributor
+  ([PR #8](https://github.com/KijenP/nier-gestalt-port/pull/8)): found and fixed, testing on his own Redmi Note 10S,
+  the crash when starting a new game on old Linux kernels, the black screen on Mali with Vulkan 1.1, the touch buttons
+  that vanished in the Prologue and the Yes/No dialogs picking "No" on touch. Thank you very much!
 - **ReXGlue SDK**, the base of the static recompilation.
 - **SDL3**, **Vulkan / volk / VMA**, **Dear ImGui**, **libadrenotools** and the other projects listed in `CREDITS.md`
   and `THIRD_PARTY_NOTICES.md`.

@@ -101,10 +101,32 @@ public class NierActivity extends SDLActivity {
                         java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             }
             android.system.Os.setenv("NIER_DRIVER_DIR", dir.getPath(), true);
-            android.system.Os.setenv("NIER_NATIVE_LIB_DIR", getApplicationInfo().nativeLibraryDir, true);
+            android.system.Os.setenv("NIER_NATIVE_LIB_DIR", hookDir(), true);
         } catch (Exception e) {
             // The system's driver.
         }
+    }
+
+    // libadrenotools' hooks as files: the installed libraries' folder, or (libraries kept inside the APK,
+    // extractNativeLibs false, the app Project Gestalt makes) copies in the app's files.
+    private String hookDir() throws java.io.IOException {
+        String lib = getApplicationInfo().nativeLibraryDir;
+        if (lib != null && new java.io.File(lib, "libmain_hook.so").isFile()) return lib;
+        java.io.File dir = new java.io.File(getFilesDir(), "hooks");
+        dir.mkdirs();
+        try (java.util.zip.ZipFile apk = new java.util.zip.ZipFile(getApplicationInfo().sourceDir)) {
+            for (java.util.Enumeration<? extends java.util.zip.ZipEntry> e = apk.entries(); e.hasMoreElements(); ) {
+                java.util.zip.ZipEntry entry = e.nextElement();
+                String name = entry.getName();
+                if (!name.startsWith("lib/arm64-v8a/") || !name.contains("hook") || !name.endsWith(".so")) continue;
+                java.io.File dest = new java.io.File(dir, name.substring("lib/arm64-v8a/".length()));
+                if (dest.isFile() && dest.length() == entry.getSize()) continue;
+                try (java.io.InputStream in = apk.getInputStream(entry)) {
+                    java.nio.file.Files.copy(in, dest.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+        }
+        return dir.getPath();
     }
 
     @Override

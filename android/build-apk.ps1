@@ -63,7 +63,11 @@ function Link([string]$manifest, [string]$out, [string]$res = 'res') {
     & "$bt\aapt2.exe" link -o $out --manifest $manifest -I $androidJar -R "$work\$res.zip" --auto-add-overlay
     if ($LASTEXITCODE) { throw "aapt2 link failed: $manifest" }
 }
-Link "$here\AndroidManifest.xml" "$work\game_base.apk"
+# The shipped game app keeps its libraries inside the APK (stored and page-aligned by GestaltBuilder/apksig):
+# extractNativeLibs false, so the install doesn't extract them (res=-18 on a Retroid Pocket 5, 2026-12-02).
+[IO.File]::WriteAllText("$work\AndroidManifest.stored.xml",
+    [IO.File]::ReadAllText("$here\AndroidManifest.xml").Replace('android:extractNativeLibs="true"', 'android:extractNativeLibs="false"'))
+Link "$work\AndroidManifest.stored.xml" "$work\game_base.apk"
 Link "$here\AndroidManifest.xml" "$work\game_dev_base.apk" 'res_dev'
 Link "$here\project\AndroidManifest.xml" "$work\project_base.apk"
 
